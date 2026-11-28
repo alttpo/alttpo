@@ -23,6 +23,7 @@
 //   uint32 session, uint8 count (4), then per item k (sword, shield, mail, gloves):
 //     int16 net    cumulative levels gained by that player this session
 //     uint8 value  current level; $FF if unknown or not synced
+//   followed by the location counters (see LocationCounters.as), which older versions skip by the message's length
 //
 // Pendant and crystal counters: z3randomizer counts the pendants and crystals given in PendantCounter ($7EF429) and
 // CrystalCounter ($7EF476), which open Ganon's Tower, pull the pedestal and make Ganon vulnerable (the Door
@@ -294,6 +295,8 @@ class ProgressiveLocal {
         r.write_u8(progressive_unknown);
       }
     }
+    // the location counters follow; see LocationCounters.as:
+    locationCountersSync.serialize(r);
     msg_end(r, mst);
   }
 

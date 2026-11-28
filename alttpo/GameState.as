@@ -464,6 +464,8 @@ class GameState {
   HeartsRemote hearts;
   ConsumablesRemote consumables;
   ProgressiveRemote progressive;
+  // the location counters; see LocationCounters.as:
+  LocationCountersRemote locationCounters;
 
   int numsprites;
 
@@ -1532,8 +1534,27 @@ class GameState {
       }
     }
 
+    // o2's and our location counters follow (LocationCounters.as), when there:
+    int lcount = 0;
+    array<int16> lnet(location_counter_count);
+    array<uint16> lvalue(location_counter_count);
+    if (c < maxc) {
+      lcount = r[c++];
+      if (c + lcount * 4 > maxc) return maxc;
+      for (int k = 0; k < lcount; k++) {
+        int16 n = int16(uint16(r[c++]) | (uint16(r[c++]) << 8));
+        uint16 v = uint16(r[c++]) | (uint16(r[c++]) << 8);
+        if (k < location_counter_count) {
+          lnet[k] = n;
+          lvalue[k] = v;
+        }
+      }
+    }
+
     if (this is local) return c;
 
+    bool newSession = !progressive.valid || progressive.session != session;
+    locationCountersSync.receive_remote(this, newSession, lcount, lnet, lvalue);
     progressiveSync.receive_remote(this, session, net, value);
     return c;
   }

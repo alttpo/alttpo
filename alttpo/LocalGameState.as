@@ -220,6 +220,8 @@ class LocalGameState : GameState {
     consumablesSync.init();
     // and progressive items:
     progressiveSync.init();
+    // and location counters:
+    locationCountersSync.init();
     last_sent = 0;
 
     gotShield = 0;
@@ -2250,6 +2252,8 @@ class LocalGameState : GameState {
     // and the progressive items, and the pendant and crystal counters kept at the number of pendants and crystals:
     progressiveSync.update();
     update_prize_counters();
+    // and the locations checked, in all and in each dungeon:
+    locationCountersSync.update();
     // star switch too:
     starSwitch.update();
     // and the flying floor tiles:

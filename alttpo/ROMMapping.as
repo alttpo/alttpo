@@ -763,16 +763,8 @@ class DoorRandomizerMapping : RandomizerMapping {
       string title = t.toString(0, 5);
       locationWords = title.slice(0, 2) == "DR" && title.slice(2, 3) >= "130";
     }
-    if (locationWords) {
-      // the low byte of each word; the counts stay below 256:
-      for (uint i = 0; i <= 0xD; i++) {
-        syncables.insertLast(whenSyncItems(@SyncableItem(0x4b0 + i * 2, 1, 1)));
-      }
-    } else {
-      for (uint i = 0; i <= 0xC; i++) {
-        syncables.insertLast(whenSyncItems(@SyncableItem(0x4c0 + i, 1, 1)));
-      }
-    }
+    // the locations checked per dungeon are synced as deltas, in words at $7EF4B0 or bytes at $7EF4C0; see
+    // LocationCounters.as
     for (uint i = 0; i <= 0xC; i++) {
       syncables.insertLast(whenSyncItems(@SyncableItem(0x4e0 + i, 1, 1)));
     }

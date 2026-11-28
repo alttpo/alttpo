@@ -904,6 +904,7 @@ class RunReset {
     heartsSync.init();
     consumablesSync.init();
     progressiveSync.init();
+    locationCountersSync.init();
     runTiming.reset_run();
     players_updated = true;
   }
