@@ -568,6 +568,46 @@ class RandomizerMapping : JPROMMapping {
     syncChestCounters();
   }
 
+  bool get_has_extras() property { return true; }
+  void serialize_extras(array<uint8> &r, SerializeSRAMDelegate @serialize) override {
+    // the pot shuffle and enemy drop shuffle tables at $7F6018 and $7F6268, bits that only get set (ALTTPR and the
+    // Door Randomizer; o2 sends and merges them the same way, see its games/alttp/syncpots.go):
+    if (settings.SyncUnderworld) {
+      // alternate serializing pots vs sprites on each frame:
+      if ((local.frame & 1) == 0) {
+        serialize(r, potOffs, potOffs + 0x250);
+      } else {
+        serialize(r, sprOffs, sprOffs + 0x250);
+      }
+    }
+  }
+
+  void update_extras() override {
+    if (!settings.SyncUnderworld) {
+      return;
+    }
+
+    auto len = players.length();
+    for (uint i = 0; i < len; i++) {
+      auto @remote = players[i];
+      if (remote is null) continue;
+      if (remote is local) continue;
+      if (remote.ttl <= 0) continue;
+      if (remote.team != local.team) continue;
+      if (remote.get_in_sm()) continue;
+
+      // mix all the pot-picked-up bits across players into ours:
+      for (uint32 j = 0; j < 0x250; j++) {
+        local.sram[potOffs + j] |= remote.sram[potOffs + j];
+        local.sram[sprOffs + j] |= remote.sram[sprOffs + j];
+      }
+    }
+
+    // update local WRAM:
+    bus::write_block_u8(potItems, potOffs, 0x250, local.sram);
+    bus::write_block_u8(sprItems, sprOffs, 0x250, local.sram);
+  }
+
   void syncItems() {
     for (int i = syncables.length() - 1; i >= 0; i--) {
       auto @syncable = syncables[i];
@@ -663,7 +703,7 @@ class RandomizerMapping : JPROMMapping {
       syncables.insertLast(whenSyncItems(@SyncableItem(i, 1, 1)));
     }
 
-    syncables.insertLast(whenSyncItems(@SyncableItem(0x418, 1, 1, @nameForTriforcePieces))); // Current Triforce Count
+    // the triforce pieces (GoalCounter) are synced as deltas; see LocationCounters.as
   }
 
   void syncChestCounters() {
@@ -765,9 +805,7 @@ class DoorRandomizerMapping : RandomizerMapping {
     }
     // the locations checked per dungeon are synced as deltas, in words at $7EF4B0 or bytes at $7EF4C0; see
     // LocationCounters.as
-    for (uint i = 0; i <= 0xC; i++) {
-      syncables.insertLast(whenSyncItems(@SyncableItem(0x4e0 + i, 1, 1)));
-    }
+    // the chest keys per dungeon ($7EF4E0) too
   }
 
   void serialize_sram_ranges(array<uint8> &r, SerializeSRAMDelegate @serialize) override {
@@ -783,44 +821,6 @@ class DoorRandomizerMapping : RandomizerMapping {
     serialize(r, 0x4E0, 0x4ED); // chest-keys
   }
 
-  bool get_has_extras() property { return true; }
-  void serialize_extras(array<uint8> &r, SerializeSRAMDelegate @serialize) override {
-    // for pottery shuffle modes:
-    if (settings.SyncUnderworld) {
-      // alternate serializing pots vs sprites on each frame:
-      if ((local.frame & 1) == 0) {
-        serialize(r, potOffs, potOffs + 0x250);
-      } else {
-        serialize(r, sprOffs, sprOffs + 0x250);
-      }
-    }
-  }
-
-  void update_extras() override {
-    if (!settings.SyncUnderworld) {
-      return;
-    }
-
-    auto len = players.length();
-    for (uint i = 0; i < len; i++) {
-      auto @remote = players[i];
-      if (remote is null) continue;
-      if (remote is local) continue;
-      if (remote.ttl <= 0) continue;
-      if (remote.team != local.team) continue;
-      if (remote.get_in_sm()) continue;
-
-      // mix all the pot-picked-up bits across players into ours:
-      for (uint32 j = 0; j < 0x250; j++) {
-        local.sram[potOffs + j] |= remote.sram[potOffs + j];
-        local.sram[sprOffs + j] |= remote.sram[sprOffs + j];
-      }
-    }
-
-    // update local WRAM:
-    bus::write_block_u8(potItems, potOffs, 0x250, local.sram);
-    bus::write_block_u8(sprItems, sprOffs, 0x250, local.sram);
-  }
 };
 
 class SMZ3Mapping : RandomizerMapping {
@@ -829,8 +829,15 @@ class SMZ3Mapping : RandomizerMapping {
     update_syncables();
   }
 
+  // SMZ3 has no pot shuffle tables:
+  bool get_has_extras() property override { return false; }
+  void serialize_extras(array<uint8> &r, SerializeSRAMDelegate @serialize) override {}
+  void update_extras() override {}
+
   void update_syncables() {
-    // SMZ3 keeps the progressive levels and counters synced by their highest value (Progressive.as leaves it alone):
+    // SMZ3 keeps the progressive levels and counters synced by their highest value (Progressive.as and
+    // LocationCounters.as leave them alone):
+    syncables.insertLast(whenSyncItems(@SyncableItem(0x418, 1, 1, @nameForTriforcePieces))); // Current Triforce Count
     syncables.insertLast(whenSyncItems(@SyncableItem(0x354, 1, @mutateArmorGloves, @nameForGloves)));
     syncables.insertLast(whenSyncItems(@SyncableItem(0x417, 1, 1)));
     syncables.insertLast(whenSyncItems(@SyncableItem(0x422, 1, 1)));
